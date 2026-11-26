@@ -1,0 +1,523 @@
+// GateFlow — multi-tenant visitor management schema.
+// Every tenant-owned row carries organizationId; the API scopes every query by it.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EntityStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum BaseRole {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
+enum VisitorType {
+  GUEST
+  VENDOR
+  CLIENT
+  CONTRACTOR
+  INTERVIEW
+  DELIVERY
+  EMPLOYEE_GUEST
+  OTHER
+}
+
+enum VisitPurpose {
+  MEETING
+  INTERVIEW
+  BUSINESS
+  DELIVERY
+  MAINTENANCE
+  TRAINING
+  PERSONAL
+  OTHER
+}
+
+enum VisitStatus {
+  INVITED
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CHECKED_IN
+  CHECKED_OUT
+  NO_SHOW
+  CANCELLED
+  EXPIRED
+}
+
+enum IdDocType {
+  NONE
+  AADHAAR
+  PAN
+  PASSPORT
+  DRIVING_LICENCE
+  VOTER_ID
+  COMPANY_ID
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  INFO_REQUESTED
+}
+
+enum InvitationChannel {
+  EMAIL
+  SMS
+  WHATSAPP
+  LINK
+}
+
+enum PlanCode {
+  FREE
+  BASIC
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// ───────────── Tenancy ─────────────
+
+model Organization {
+  id           String       @id @default(cuid())
+  name         String
+  code         String       @unique
+  industry     String?
+  address      String?
+  city         String?
+  contactEmail String
+  contactPhone String?
+  logoUrl      String?
+  brandColor   String       @default("#246B45")
+  status       EntityStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  facilities    Facility[]
+  departments   Department[]
+  users         User[]
+  visitors      Visitor[]
+  visits        Visit[]
+  subscription  Subscription?
+  settings      OrganizationSetting[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+}
+
+model Facility {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  code           String
+  address        String?
+  city           String?
+  timezone       String       @default("Asia/Kolkata")
+  contactPhone   String?
+  adminUserId    String?
+  openTime       String       @default("09:00")
+  closeTime      String       @default("18:00")
+  workingDays    String       @default("Mon–Fri")
+  status         EntityStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  users        User[]
+  visitors     Visitor[]
+  visits       Visit[]
+  settings     FacilitySetting[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+model Department {
+  id             String  @id @default(cuid())
+  organizationId String
+  name           String
+  code           String
+  floor          String?
+  headUserId     String?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  users        User[]
+  visits       Visit[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+// ───────────── Identity & access ─────────────
+
+model User {
+  id                 String       @id @default(cuid())
+  organizationId     String?
+  facilityId         String?
+  departmentId       String?
+  firstName          String
+  lastName           String
+  email              String       @unique
+  phone              String?
+  designation        String?
+  passwordHash       String
+  status             EntityStatus @default(ACTIVE)
+  failedLoginCount   Int          @default(0)
+  lockedUntil        DateTime?
+  lastLoginAt        DateTime?
+  passwordChangedAt  DateTime?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  organization  Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility      Facility?            @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+  department    Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  roles         UserRole[]
+  refreshTokens RefreshToken[]
+  resetTokens   PasswordResetToken[]
+  hostedVisits  Visit[]              @relation("VisitHost")
+  approvals     Approval[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+
+  @@index([organizationId])
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  key         String   @unique // USER, ADMIN, SUPER_ADMIN, CUSTOM_RECEPTION…
+  name        String
+  description String?
+  baseRole    BaseRole
+  builtIn     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id     String @id @default(cuid())
+  key    String @unique // e.g. "visitors:create"
+  module String
+  action String
+
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  family     String // rotation family — reuse of a revoked token revokes the family
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([family])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── Visitors & visits ─────────────
+
+model Visitor {
+  id               String      @id @default(cuid())
+  visitorCode      String      @unique
+  organizationId   String
+  facilityId       String
+  firstName        String
+  lastName         String
+  gender           Gender      @default(UNDISCLOSED)
+  phone            String
+  email            String?
+  address          String?
+  city             String?
+  state            String?
+  country          String?
+  company          String?
+  designation      String?
+  photoKey         String? // storage key, never a public URL
+  visitorType      VisitorType @default(GUEST)
+  idDocType        IdDocType   @default(NONE)
+  idDocLast4       String? // full ID numbers are never stored
+  vehicleNumber    String?
+  emergencyContact String?
+  consentAt        DateTime?
+  archived         Boolean     @default(false)
+  createdById      String
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility     Facility          @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  visits       Visit[]
+  documents    VisitorDocument[]
+
+  @@index([organizationId, phone])
+  @@index([organizationId, lastName])
+}
+
+model Visit {
+  id              String       @id @default(cuid())
+  visitCode       String       @unique
+  organizationId  String
+  facilityId      String
+  visitorId       String
+  hostUserId      String
+  departmentId    String
+  purpose         VisitPurpose
+  visitDate       DateTime     @db.Date
+  expectedStart   DateTime
+  expectedEnd     DateTime
+  actualCheckIn   DateTime?
+  actualCheckOut  DateTime?
+  checkInById     String?
+  checkOutById    String?
+  status          VisitStatus
+  groupSize       Int          @default(1)
+  notes           String?
+  rejectionReason String?
+  createdById     String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  facility     Facility           @relation(fields: [facilityId], references: [id], onDelete: Restrict)
+  visitor      Visitor            @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  host         User               @relation("VisitHost", fields: [hostUserId], references: [id], onDelete: Restrict)
+  department   Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  events       VisitEvent[]
+  approvals    Approval[]
+  pass         VisitorPass?
+  invitation   VisitorInvitation?
+  incidents    VisitorIncident[]
+
+  @@index([organizationId, expectedStart])
+  @@index([organizationId, status])
+  @@index([hostUserId])
+}
+
+model VisitEvent {
+  id      String   @id @default(cuid())
+  visitId String
+  type    String // REGISTERED, APPROVED, CHECKED_IN … (mirrors client VisitEventType)
+  actorId String?
+  note    String?
+  at      DateTime @default(now())
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@index([visitId])
+}
+
+model VisitorInvitation {
+  id        String            @id @default(cuid())
+  visitId   String            @unique
+  channel   InvitationChannel
+  sentTo    String?
+  sentAt    DateTime          @default(now())
+  createdBy String
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model Approval {
+  id         String         @id @default(cuid())
+  visitId    String
+  approverId String?
+  status     ApprovalStatus @default(PENDING)
+  comments   String?
+  approvedAt DateTime?
+  rejectedAt DateTime?
+  createdAt  DateTime       @default(now())
+
+  visit    Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  approver User? @relation(fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@index([visitId])
+}
+
+model VisitorPass {
+  id        String    @id @default(cuid())
+  visitId   String    @unique
+  token     String    @unique // opaque, ~110 bits of entropy, encoded in the QR code
+  issuedAt  DateTime  @default(now())
+  revokedAt DateTime?
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model VisitorDocument {
+  id         String    @id @default(cuid())
+  visitorId  String
+  type       IdDocType
+  storageKey String
+  uploadedBy String
+  createdAt  DateTime  @default(now())
+
+  visitor Visitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+}
+
+model VisitorIncident {
+  id          String   @id @default(cuid())
+  visitId     String
+  reportedBy  String
+  severity    Severity
+  description String
+  createdAt   DateTime @default(now())
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+// ───────────── Communication & audit ─────────────
+
+model Notification {
+  id             String    @id @default(cuid())
+  organizationId String?
+  userId         String?
+  audience       BaseRole? // broadcast to a role within the org when userId is null
+  kind           String
+  title          String
+  body           String
+  link           String?
+  readAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  userId         String?
+  organizationId String?
+  facilityId     String?
+  action         String
+  entityType     String
+  entityId       String
+  description    String
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@index([action])
+}
+
+// ───────────── Plans & settings ─────────────
+
+model SubscriptionPlan {
+  id                  String   @id @default(cuid())
+  code                PlanCode @unique
+  name                String
+  priceMonthlyInPaise Int
+  userLimit           Int
+  visitorLimit        Int
+  facilityLimit       Int
+  features            String[]
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id               String       @id @default(cuid())
+  organizationId   String       @unique
+  planId           String
+  status           EntityStatus @default(ACTIVE)
+  renewsAt         DateTime
+  externalRef      String? // billing provider subscription id (placeholder)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  plan         SubscriptionPlan @relation(fields: [planId], references: [id])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model OrganizationSetting {
+  organizationId String
+  key            String
+  value          Json
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([organizationId, key])
+}
+
+model FacilitySetting {
+  facilityId String
+  key        String
+  value      Json
+  updatedAt  DateTime @updatedAt
+
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@id([facilityId, key])
+}
