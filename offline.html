@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Offline · GateFlow</title>
+<style>
+  :root { color-scheme: light dark; --bg:#F7F7F3; --fg:#202622; --muted:#647067; --line:#E7EAE6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121513; --fg:#ECEFEA; --muted:#9AA49D; --line:#272D29; } }
+  body { margin:0; min-height:100dvh; display:grid; place-items:center; background:var(--bg); color:var(--fg); font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; padding:24px; }
+  main { max-width:420px; }
+  h1 { font-size:28px; letter-spacing:-.02em; margin:24px 0 8px; }
+  p { color:var(--muted); margin:0 0 24px; }
+  button { font:inherit; font-weight:600; border:0; border-radius:8px; padding:10px 16px; background:#246B45; color:#fff; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <svg width="44" height="44" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="15" fill="#174C34"/><path d="M20 17h24v30H20z" stroke="#F7F7F3" stroke-width="4"/><path d="M32 17v30" stroke="#C8F36B" stroke-width="4"/></svg>
+  <h1>You're offline</h1>
+  <p>GateFlow needs a connection to check visitors in or out, so nothing is recorded twice. Reconnect and try again.</p>
+  <button onclick="location.reload()">Try again</button>
+</main>
+</body>
+</html>
