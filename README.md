@@ -25,6 +25,13 @@ npm run dev            # http://localhost:5173 → "Explore Demo"
 
 Demo mode runs entirely in the browser on generated sample data (60+ visitors, 16 users, 4 organizations, 6 facilities). Nothing is sent to an API. All changes live in `sessionStorage` for the current tab and can be reset from the **Demo** menu in the lime banner.
 
+There are two ways in from the login page:
+
+* **Continue as guest** opens every screen from one menu. The workspace pages are shown as the sample Admin and the platform console as the sample Super Admin; the guest never has to switch.
+* **Explore demo by role** shows exactly what one role sees (User, Admin or Super Admin).
+
+The **Viewing as** menu in the banner switches between guest access and a single role without losing changes. The hosted GitHub Pages site has no API, so it is built guest-only: account sign-in is hidden there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#github-pages-demo-site)).
+
 ### 2. Full stack
 
 ```bash

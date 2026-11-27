@@ -1,12 +1,13 @@
 import { Box, Button, Stack, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Building2, DoorOpen, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, DoorOpen, Eye, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useAppDispatch } from '@/app/store';
 import { homePath } from '@/app/config/navigation';
+import { GUEST_ONLY } from '@/app/config/runtime';
 import { Logo } from '@/components/common/Logo';
 import { PersonAvatar } from '@/components/common/Avatars';
-import { startDemo } from '@/services/actions';
+import { startDemo, startGuest } from '@/services/actions';
 import { palette, font } from '@/theme/tokens';
 import type { Role } from '@/types';
 
@@ -44,13 +45,17 @@ export default function DemoLanding() {
     dispatch(startDemo(role));
     navigate(homePath(role));
   };
+  const goGuest = () => {
+    dispatch(startGuest());
+    navigate(homePath('ADMIN'));
+  };
 
   return (
     <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default', px: { xs: 4, md: 10 }, py: { xs: 6, md: 10 } }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ maxWidth: 1120, mx: 'auto' }}>
         <Logo size={28} />
         <Button component={RouterLink} to="/login" startIcon={<ArrowLeft size={16} />} size="small" sx={{ color: 'text.secondary' }}>
-          Sign in instead
+          {GUEST_ONLY ? 'Back' : 'Sign in instead'}
         </Button>
       </Stack>
 
@@ -63,11 +68,39 @@ export default function DemoLanding() {
             See GateFlow from every side of the front desk.
           </Typography>
           <Typography color="text.secondary" sx={{ mt: 3, maxWidth: 600, fontSize: 16 }}>
-            Pick a role to start. You can switch roles at any time from the demo bar. Everything you do stays in this browser tab and resets when you leave.
+            Continue as a guest to open every screen, or pick one role to see exactly what that person sees. You can switch at any time from the demo bar. Everything you do stays in this browser tab and resets when you leave.
           </Typography>
         </motion.div>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 5, mt: { xs: 8, md: 12 } }}>
+        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}>
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            alignItems={{ md: 'center' }}
+            gap={{ xs: 4, md: 6 }}
+            sx={{ mt: { xs: 8, md: 12 }, p: 6, borderRadius: '16px', bgcolor: palette.deepGreen, color: '#F7F7F3' }}
+          >
+            <Box sx={{ width: 44, height: 44, borderRadius: '12px', bgcolor: 'rgba(200,243,107,.14)', color: palette.lime, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              <Eye size={20} />
+            </Box>
+            <Box sx={{ flex: 1 }}>
+              <Typography sx={{ fontFamily: font.mono, fontSize: 12, color: palette.lime, fontWeight: 600 }}>Guest · full access</Typography>
+              <Typography variant="h5" sx={{ mt: 1, color: '#fff' }}>
+                See everything in one session
+              </Typography>
+              <Typography variant="body2" sx={{ mt: 1, color: 'rgba(247,247,243,.74)', maxWidth: 620 }}>
+                Reception desk, approvals, reports, users and settings, plus the platform console with organizations, roles, subscriptions and audit logs.
+              </Typography>
+            </Box>
+            <Button onClick={goGuest} size="large" endIcon={<ArrowRight size={17} />} sx={{ flexShrink: 0, bgcolor: palette.lime, color: palette.graphite, '&:hover': { bgcolor: '#B9E85A' } }}>
+              Continue as guest
+            </Button>
+          </Stack>
+        </motion.div>
+
+        <Typography variant="body2" color="text.secondary" sx={{ mt: { xs: 8, md: 10 }, fontWeight: 600 }}>
+          Or explore as one role
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 5, mt: 4 }}>
           {PERSONAS.map((p, i) => (
             <motion.div key={p.role} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 + i * 0.07, ease: [0.22, 1, 0.36, 1] }}>
               <Box

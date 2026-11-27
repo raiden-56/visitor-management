@@ -4,7 +4,8 @@ import workspace from '@/app/store/workspaceSlice';
 import session from '@/app/store/sessionSlice';
 import ui from '@/app/store/uiSlice';
 import { selectCan, selectPendingApprovals, selectScopedVisits } from '@/app/store/selectors';
-import { approveVisit, checkInVisit, checkOutVisit, exitDemo, kioskDemo, registerVisit, resetDemoData, selfRegisterDemo, startDemo, switchDemoRole } from '@/services/actions';
+import { GUEST_NAVIGATION, guestPersonaFor, NAVIGATION } from '@/app/config/navigation';
+import { approveVisit, checkInVisit, checkOutVisit, enterGuestArea, exitDemo, kioskDemo, registerVisit, resetDemoData, selfRegisterDemo, startDemo, startGuest, switchDemoRole } from '@/services/actions';
 import { configureHttp, request } from '@/services/api/http';
 import { createDemoDataset } from './data/demoDataset';
 import { exportCsv } from '@/utils/export';
@@ -77,6 +78,56 @@ describe('role scoping & permissions', () => {
     store.dispatch(switchDemoRole('ADMIN'));
     expect(selectCan('checkin:create')(store.getState())).toBe(true);
     expect(selectCan('roles:edit')(store.getState())).toBe(false);
+  });
+});
+
+describe('guest access', () => {
+  it('opens every area: the persona follows the area and guest access is kept', () => {
+    const store = makeStore();
+    store.dispatch(startGuest());
+    expect(store.getState().session).toMatchObject({ mode: 'demo', guest: true, user: { id: 'u_vikram', baseRole: 'ADMIN' } });
+    expect(selectCan('reports:view')(store.getState())).toBe(true);
+
+    store.dispatch(enterGuestArea('SUPER_ADMIN'));
+    expect(store.getState().session).toMatchObject({ guest: true, user: { id: 'u_aditi', baseRole: 'SUPER_ADMIN' } });
+    expect(selectCan('roles:edit')(store.getState())).toBe(true);
+    expect(new Set(selectScopedVisits(store.getState()).map((v) => v.organizationId)).size).toBeGreaterThan(1);
+
+    store.dispatch(enterGuestArea('ADMIN'));
+    expect(selectScopedVisits(store.getState()).every((v) => v.organizationId === 'org_nwt')).toBe(true);
+  });
+
+  it('lists every workspace and platform screen exactly once', () => {
+    const targets = GUEST_NAVIGATION.map((i) => i.to);
+    expect(new Set(targets).size).toBe(targets.length);
+    expect(new Set(GUEST_NAVIGATION.map((i) => i.label)).size).toBe(GUEST_NAVIGATION.length);
+    for (const item of [...NAVIGATION.USER, ...NAVIGATION.ADMIN, ...NAVIGATION.SUPER_ADMIN]) expect(targets).toContain(item.to);
+    expect(guestPersonaFor(['USER', 'ADMIN'])).toBe('ADMIN');
+    expect(guestPersonaFor(['SUPER_ADMIN'])).toBe('SUPER_ADMIN');
+  });
+
+  it('keeps demo changes when a guest starts, and ends when one role is chosen', async () => {
+    const store = makeStore();
+    store.dispatch(startDemo('ADMIN'));
+    const v = store.getState().workspace.visits.find((x) => x.status === 'CHECKED_IN' && x.organizationId === 'org_nwt')!;
+    await store.dispatch(checkOutVisit(v.id));
+    store.dispatch(startGuest());
+    expect(store.getState().workspace.visits.find((x) => x.id === v.id)!.status).toBe('CHECKED_OUT');
+
+    store.dispatch(switchDemoRole('USER'));
+    expect(store.getState().session.guest).toBe(false);
+    store.dispatch(enterGuestArea('SUPER_ADMIN')); // no effect outside a guest session
+    expect(store.getState().session.user!.baseRole).toBe('USER');
+  });
+
+  it('survives a demo data reset and is cleared on exit', () => {
+    const store = makeStore();
+    store.dispatch(startGuest());
+    store.dispatch(enterGuestArea('SUPER_ADMIN'));
+    store.dispatch(resetDemoData());
+    expect(store.getState().session).toMatchObject({ guest: true, user: { baseRole: 'SUPER_ADMIN' } });
+    store.dispatch(exitDemo());
+    expect(store.getState().session).toMatchObject({ guest: false, user: null });
   });
 });
 

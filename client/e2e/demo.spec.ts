@@ -111,6 +111,20 @@ test('a visitor signs themselves out at the entrance kiosk', async ({ page }) =>
   await expect(page.getByText('How can we help?')).toBeVisible();
 });
 
+test('a guest opens workspace and platform screens in one session', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Continue as guest' }).click();
+  await expect(page.getByRole('region', { name: 'Demo mode' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  // Full page loads, as when a guest follows a link or reloads
+  await page.goto('/platform/organizations');
+  await expect(page.getByRole('heading', { name: 'Organizations', exact: true })).toBeVisible();
+  await page.goto('/app/users');
+  await expect(page.getByRole('heading', { name: 'Users', exact: true })).toBeVisible();
+  await page.goto('/platform/roles');
+  await expect(page.getByRole('heading', { name: 'Roles & Permissions', exact: true })).toBeVisible();
+});
+
 test('role guard: a host cannot open admin pages', async ({ page }) => {
   await enterDemo(page, 'Priya');
   await page.goto('/app/users');

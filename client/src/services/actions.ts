@@ -93,28 +93,48 @@ export function demoSessionUser(role: Role, users: User[]): SessionUser {
   };
 }
 
+/** Loads the sample dataset unless a demo session already has one (so changes survive a role switch). */
+const ensureDemoData = (): AppThunk<User[]> => (dispatch, getState) => {
+  if (getState().workspace.source !== 'demo') dispatch(ws.hydrate({ data: createDemoDataset(), source: 'demo' }));
+  return getState().workspace.users;
+};
+
+/** Explore the demo as one role. */
 export const startDemo =
   (role: Role): AppThunk =>
-  (dispatch, getState) => {
-    let s = getState();
-    if (s.workspace.source !== 'demo') {
-      dispatch(ws.hydrate({ data: createDemoDataset(), source: 'demo' }));
-      s = getState();
-    }
-    dispatch(sessionActions.startDemo(demoSessionUser(role, s.workspace.users)));
+  (dispatch) => {
+    dispatch(sessionActions.startDemo({ user: demoSessionUser(role, dispatch(ensureDemoData())), guest: false }));
   };
 
+/**
+ * Explore the demo as a guest: every area is open from one navigation. The guest starts in the
+ * workspace as the Admin persona; `enterGuestArea` swaps the persona when they open another area.
+ */
+export const startGuest = (): AppThunk => (dispatch) => {
+  dispatch(sessionActions.startDemo({ user: demoSessionUser('ADMIN', dispatch(ensureDemoData())), guest: true }));
+};
+
+/** Guest sessions only: adopt the persona that owns the area being opened. */
+export const enterGuestArea =
+  (role: Role): AppThunk =>
+  (dispatch, getState) => {
+    const s = getState();
+    if (!isDemo(s) || !s.session.guest || s.session.user?.baseRole === role) return;
+    dispatch(sessionActions.startDemo({ user: demoSessionUser(role, s.workspace.users), guest: true }));
+  };
+
+/** Choosing a single role ends a guest session's open access; demo data is kept. */
 export const switchDemoRole =
   (role: Role): AppThunk =>
   (dispatch, getState) => {
-    dispatch(sessionActions.startDemo(demoSessionUser(role, getState().workspace.users)));
+    dispatch(sessionActions.startDemo({ user: demoSessionUser(role, getState().workspace.users), guest: false }));
   };
 
-/** Restore the original demo dataset, keeping the current role. */
+/** Restore the original demo dataset, keeping the current role (or guest access). */
 export const resetDemoData = (): AppThunk => (dispatch, getState) => {
-  const role = getState().session.user?.baseRole ?? 'ADMIN';
+  const { user, guest } = getState().session;
   dispatch(ws.hydrate({ data: createDemoDataset(), source: 'demo' }));
-  dispatch(sessionActions.startDemo(demoSessionUser(role, getState().workspace.users)));
+  dispatch(sessionActions.startDemo({ user: demoSessionUser(user?.baseRole ?? 'ADMIN', getState().workspace.users), guest }));
 };
 
 /** Leave demo mode and discard every demo change. */

@@ -54,6 +54,7 @@ Build: `npm ci && npm run build` → deploy `client/dist`.
 |---|---|
 | `VITE_API_URL` | `https://api.example.com/api` |
 | `VITE_ENABLE_DEMO` | `false` to hide Guest/Demo mode in production |
+| `VITE_GUEST_ONLY` | `true` for static hosting with no API: hides account sign-in, visitors continue as a guest. Ignored when `VITE_API_URL` is set. |
 | `VITE_APP_VERSION` | Shown on System Health |
 
 SPA hosting requirements:
@@ -64,7 +65,9 @@ SPA hosting requirements:
 
 ### GitHub Pages (demo site)
 
-GitHub Pages serves static files only, so it can host the web app but not the API. The published site runs in **Demo mode**; signing in with an account needs the API hosted elsewhere and `VITE_API_URL` set at build time.
+GitHub Pages serves static files only, so it can host the web app but not the API. The published site is therefore a **guest-only** build (`VITE_GUEST_ONLY=true`, set by the deploy script): the sign-in form is replaced by **Continue as guest**, which opens every workspace and platform screen on sample data kept in the browser tab. **Explore demo by role** is still there for seeing one role's view.
+
+Signing in with an account needs the API hosted elsewhere. Run the deploy with `VITE_API_URL=https://<api-host>/api` set and the build keeps account sign-in (the guest-only flag is ignored). The API then also needs `CORS_ORIGINS=https://<owner>.github.io` and a refresh cookie that works across sites; see the same-site note at the top of this guide.
 
 ```bash
 cd client

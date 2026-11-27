@@ -31,6 +31,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
   const user = useAppSelector((s) => s.session.user);
   const demo = useAppSelector((s) => s.session.mode === 'demo');
+  const guest = useAppSelector((s) => s.session.mode === 'demo' && s.session.guest);
   const online = useOnline();
   const canRegister = useCan('visitors:create');
   const navigate = useNavigate();
@@ -67,14 +68,14 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
         <ThemeSwitcher />
         <NotificationBell />
         <Box component="button" onClick={(e) => setAnchor(e.currentTarget)} aria-label="Account menu" sx={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 2.5, pl: 1, borderRadius: '10px', '&:focus-visible': { outline: 2, outlineColor: 'primary.main' } }}>
-          <PersonAvatar name={user.name} size={32} />
+          <PersonAvatar name={guest ? 'Guest' : user.name} size={32} />
           {desktop && (
             <Box sx={{ textAlign: 'left', lineHeight: 1.2 }}>
               <Typography variant="body2" fontWeight={600} noWrap>
-                {user.name}
+                {guest ? 'Guest' : user.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {roleLabel[user.baseRole]}
+                {guest ? 'Full access' : roleLabel[user.baseRole]}
                 {demo && ' · Demo'}
               </Typography>
             </Box>
@@ -83,10 +84,10 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
         <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
           <Box sx={{ px: 3, py: 2, minWidth: 220 }}>
             <Typography variant="body2" fontWeight={600}>
-              {user.name}
+              {guest ? 'Guest' : user.name}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {user.email}
+              {guest ? `This area is shown as ${user.name}, ${roleLabel[user.baseRole]}` : user.email}
             </Typography>
           </Box>
           <Divider sx={{ my: 1 }} />
@@ -100,7 +101,7 @@ export function TopBar({ onOpenNav }: { onOpenNav: () => void }) {
             onClick={async () => {
               setAnchor(null);
               await dispatch(signOut());
-              navigate(demo ? '/demo' : '/login');
+              navigate(demo && !guest ? '/demo' : '/login');
             }}
           >
             <ListItemIcon><LogOut size={16} /></ListItemIcon>

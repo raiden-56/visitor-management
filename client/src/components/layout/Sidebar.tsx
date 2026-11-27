@@ -1,11 +1,12 @@
 import { Box, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import { motion } from 'framer-motion';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/app/store';
 import { selectMyNotifications, selectPendingApprovals, selectRoles, selectScopedVisits } from '@/app/store/selectors';
 import { uiActions } from '@/app/store/uiSlice';
-import { NAVIGATION, type NavItem } from '@/app/config/navigation';
+import { GUEST_NAVIGATION, NAVIGATION, type NavItem } from '@/app/config/navigation';
 import { hasPermission } from '@/app/config/permissions';
 import { LogoMark } from '@/components/common/Logo';
 import { palette, surfaces } from '@/theme/tokens';
@@ -17,7 +18,10 @@ export const SIDEBAR_COLLAPSED_W = 68;
 export function useNavItems(): NavItem[] {
   const user = useAppSelector((s) => s.session.user);
   const roles = useAppSelector(selectRoles);
+  const guest = useAppSelector((s) => s.session.mode === 'demo' && s.session.guest);
   if (!user) return [];
+  // A guest opens workspace pages as the Admin persona, whichever area they are in right now
+  if (guest) return GUEST_NAVIGATION.filter((i) => !i.permission || hasPermission(roles, 'ADMIN', i.permission));
   return NAVIGATION[user.baseRole].filter((i) => !i.permission || hasPermission(roles, user.role, i.permission));
 }
 
@@ -104,6 +108,13 @@ export function Sidebar() {
   const theme = useTheme();
   const platform = user?.baseRole === 'SUPER_ADMIN';
   const s = surfaces[theme.palette.mode];
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // The shell remounts when a guest moves between the workspace and the platform console;
+  // keep the current page's link in view in the (long) guest list.
+  useEffect(() => {
+    listRef.current?.querySelector('a.active')?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   return (
     <motion.nav
@@ -134,7 +145,7 @@ export function Sidebar() {
           </Box>
         )}
 
-        <Box sx={{ flex: 1, overflowY: 'auto', px: collapsed ? 2.5 : 3, py: 2, '&::-webkit-scrollbar': { width: 0 } }}>
+        <Box ref={listRef} sx={{ flex: 1, overflowY: 'auto', px: collapsed ? 2.5 : 3, py: 2, '&::-webkit-scrollbar': { width: 0 } }}>
           <NavList collapsed={collapsed} />
         </Box>
 

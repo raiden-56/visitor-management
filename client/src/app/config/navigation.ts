@@ -73,4 +73,20 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
   ],
 };
 
+/**
+ * Guest sessions (demo) are not tied to one role, so they get every screen in one list:
+ * the Admin workspace, the pages only the User menu links to, and the platform console.
+ * `/app` entries keep their permission and are checked against the Admin role.
+ */
+export const GUEST_NAVIGATION: NavItem[] = [
+  ...NAVIGATION.ADMIN.filter((i) => !i.section),
+  ...NAVIGATION.USER.filter((i) => ['/app/invitations', '/app/history'].includes(i.to)).map((i) => ({ ...i, primary: false })),
+  ...NAVIGATION.ADMIN.filter((i) => i.section),
+  ...NAVIGATION.SUPER_ADMIN.map((i) => ({ ...i, primary: false, section: i.section ?? 'Platform', label: i.to === '/platform/users' ? 'All Users' : i.label })),
+  ...NAVIGATION.USER.filter((i) => i.section === 'Account').map((i) => ({ ...i, label: i.to === '/app/preferences' ? 'Preferences' : i.label })),
+];
+
+/** The role whose sample persona a guest adopts inside an area guarded for `roles`. */
+export const guestPersonaFor = (roles: Role[]): Role => (roles.includes('ADMIN') ? 'ADMIN' : roles[0]);
+
 export const homePath = (role: Role) => (role === 'SUPER_ADMIN' ? '/platform/overview' : '/app/overview');

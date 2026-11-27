@@ -4,8 +4,9 @@
  *   npm run deploy:pages              build + publish
  *   npm run deploy:pages -- --build   build only (output in dist/)
  *
- * GitHub Pages serves static files only, so the published site has no API:
- * it runs in Demo mode unless VITE_API_URL points at a hosted GateFlow API.
+ * GitHub Pages serves static files only, so the published site has no API.
+ * Unless VITE_API_URL points at a hosted GateFlow API, the build is guest-only
+ * (VITE_GUEST_ONLY=true): account sign-in is hidden and visitors continue as a guest.
  *
  * The repository is read from the git remote (override with PAGES_REMOTE=<name>),
  * and the site is served from https://<owner>.github.io/<repo>/.
@@ -33,11 +34,14 @@ const [, owner, repo] = match;
 const basePath = repo.toLowerCase() === `${owner.toLowerCase()}.github.io` ? '/' : `/${repo}/`;
 const siteUrl = `https://${owner.toLowerCase()}.github.io${basePath}`;
 
-console.log(`\nBuilding for ${siteUrl}\n`);
+// No API to sign in to → publish a guest-only build. The app ignores the flag when it has a VITE_API_URL.
+const guestOnly = process.env.VITE_GUEST_ONLY ?? (process.env.VITE_API_URL ? 'false' : 'true');
+
+console.log(`\nBuilding for ${siteUrl}${process.env.VITE_API_URL ? ` (API: ${process.env.VITE_API_URL})` : ' (guest-only, no API)'}\n`);
 execSync('npm run build', {
   cwd: clientDir,
   stdio: 'inherit',
-  env: { ...process.env, VITE_BASE_PATH: basePath },
+  env: { ...process.env, VITE_BASE_PATH: basePath, VITE_GUEST_ONLY: guestOnly },
 });
 
 // Pages has no rewrite rules: serving the app shell as the 404 page lets deep links

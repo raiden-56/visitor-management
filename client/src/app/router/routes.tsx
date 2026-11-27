@@ -1,7 +1,8 @@
 import { lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '@/components/layout/AppShell';
-import LoginPage, { DEMO_ENABLED } from '@/features/auth/LoginPage';
+import { DEMO_ENABLED, GUEST_ONLY } from '@/app/config/runtime';
+import LoginPage from '@/features/auth/LoginPage';
 import { PublicOnly, RequirePermission, RequireRole, RequireSession } from './guards';
 import { RootLayout } from './RootLayout';
 import { BASE_PATH } from '@/utils/url';
@@ -62,8 +63,9 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Navigate to="/login" replace /> },
       { path: '/login', element: <PublicOnly><LoginPage /></PublicOnly> },
-      { path: '/forgot-password', element: <ForgotPassword /> },
-      { path: '/reset-password', element: <ResetPassword /> },
+      // Password recovery needs the API, which a guest-only build does not have
+      { path: '/forgot-password', element: GUEST_ONLY ? <Navigate to="/login" replace /> : <ForgotPassword /> },
+      { path: '/reset-password', element: GUEST_ONLY ? <Navigate to="/login" replace /> : <ResetPassword /> },
       { path: '/demo', element: DEMO_ENABLED ? <PublicOnly><DemoLanding /></PublicOnly> : <Navigate to="/login" replace /> },
       { path: '/pass/:token', element: <PublicPass /> },
       { path: '/visit/:orgCode/:facilityCode', element: <SelfRegister /> },

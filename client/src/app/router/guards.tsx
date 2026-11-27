@@ -1,11 +1,13 @@
 import { Box, CircularProgress } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { guestPersonaFor, homePath } from '@/app/config/navigation';
+import { GUEST_ONLY } from '@/app/config/runtime';
 import { useAppDispatch, useAppSelector } from '@/app/store';
 import { selectCan } from '@/app/store/selectors';
 import { sessionActions } from '@/app/store/sessionSlice';
 import { ErrorState } from '@/components/common/States';
-import { loadLiveWorkspace } from '@/services/actions';
+import { enterGuestArea, loadLiveWorkspace } from '@/services/actions';
 import { api } from '@/services/api/endpoints';
 import { http } from '@/services/api/http';
 import type { Permission, Role } from '@/types';
@@ -32,7 +34,8 @@ export function SessionRestorer({ children }: { children: React.ReactNode }) {
     } catch {
       /* ignore */
     }
-    if (!wantsLive) {
+    // A guest-only build has no API to restore a session from
+    if (!wantsLive || GUEST_ONLY) {
       dispatch(sessionActions.setStatus('ready'));
       setChecked(true);
       return;
@@ -83,8 +86,19 @@ export function RequireSession() {
  */
 export function RequireRole({ roles }: { roles: Role[] }) {
   const user = useAppSelector((s) => s.session.user);
+  const guest = useAppSelector((s) => s.session.mode === 'demo' && s.session.guest);
+  const dispatch = useAppDispatch();
+  const allowed = !!user && roles.includes(user.baseRole);
+  const persona = guestPersonaFor(roles);
+
+  // Guests may open every area: entering one adopts the sample persona that owns it,
+  // so each page sees the role (and tenant scope) it was built for.
+  useLayoutEffect(() => {
+    if (user && guest && !allowed) dispatch(enterGuestArea(persona));
+  }, [user, guest, allowed, persona, dispatch]);
+
   if (!user) return <Navigate to="/login" replace />;
-  if (!roles.includes(user.baseRole)) return <Navigate to={user.baseRole === 'SUPER_ADMIN' ? '/platform/overview' : '/app/overview'} replace />;
+  if (!allowed) return guest ? <FullscreenLoader /> : <Navigate to={homePath(user.baseRole)} replace />;
   return <Outlet />;
 }
 
@@ -97,6 +111,6 @@ export function RequirePermission({ permission, children }: { permission: Permis
 /** Redirect signed-in users away from /login. */
 export function PublicOnly({ children }: { children: React.ReactNode }) {
   const user = useAppSelector((s) => s.session.user);
-  if (user) return <Navigate to={user.baseRole === 'SUPER_ADMIN' ? '/platform/overview' : '/app/overview'} replace />;
+  if (user) return <Navigate to={homePath(user.baseRole)} replace />;
   return <>{children}</>;
 }

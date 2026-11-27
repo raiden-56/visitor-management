@@ -7,7 +7,7 @@ import { homePath } from '@/app/config/navigation';
 import { roleLabel } from '@/app/config/labels';
 import { useConfirm } from '@/components/common/ConfirmDialog';
 import { useToast } from '@/hooks';
-import { exitDemo, resetDemoData, switchDemoRole } from '@/services/actions';
+import { exitDemo, resetDemoData, startGuest, switchDemoRole } from '@/services/actions';
 import { palette } from '@/theme/tokens';
 import type { Role } from '@/types';
 
@@ -21,6 +21,7 @@ const ROLES: { role: Role; who: string; desc: string }[] = [
 export function DemoBanner() {
   const user = useAppSelector((s) => s.session.user);
   const mode = useAppSelector((s) => s.session.mode);
+  const guest = useAppSelector((s) => s.session.guest);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const toast = useToast();
@@ -31,10 +32,17 @@ export function DemoBanner() {
 
   const switchTo = (role: Role) => {
     setRoleMenu(null);
-    if (role === user.baseRole) return;
+    if (!guest && role === user.baseRole) return;
     dispatch(switchDemoRole(role));
     navigate(homePath(role));
     toast(`Now viewing as ${roleLabel[role]}`, 'info');
+  };
+  const switchToGuest = () => {
+    setRoleMenu(null);
+    if (guest) return;
+    dispatch(startGuest());
+    navigate(homePath('ADMIN'));
+    toast('Guest access: every screen is open', 'info');
   };
 
   return (
@@ -42,13 +50,13 @@ export function DemoBanner() {
       <Stack direction="row" alignItems="center" gap={{ xs: 2, md: 4 }} sx={{ minHeight: 40, px: { xs: 3, md: 6 }, py: 1 }}>
         <FlaskConical size={16} style={{ flexShrink: 0 }} />
         <Typography variant="body2" sx={{ fontWeight: 600, display: { xs: 'none', lg: 'block' }, color: 'inherit' }}>
-          You're exploring GateFlow Demo.
+          {guest ? "You're exploring GateFlow as a guest." : "You're exploring GateFlow Demo."}
           <Box component="span" sx={{ fontWeight: 450, ml: 1 }}>
-            Changes made here are temporary and won't affect real records.
+            {guest ? 'Every screen is open. Changes are temporary and use sample data only.' : "Changes made here are temporary and won't affect real records."}
           </Box>
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 650, display: { xs: 'block', lg: 'none' }, color: 'inherit' }}>
-          Demo mode
+          {guest ? 'Guest mode' : 'Demo mode'}
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Button
@@ -61,7 +69,7 @@ export function DemoBanner() {
           <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontWeight: 450, mr: 1 }}>
             Viewing as
           </Box>
-          {roleLabel[user.baseRole]}
+          {guest ? 'Guest' : roleLabel[user.baseRole]}
         </Button>
         <Button size="small" onClick={(e) => setDemoMenu(e.currentTarget)} endIcon={<ChevronDown size={14} />} sx={{ color: palette.graphite, minHeight: 28, '&:hover': { bgcolor: 'rgba(32,38,34,.08)' } }}>
           Demo
@@ -70,21 +78,29 @@ export function DemoBanner() {
 
       <Menu anchorEl={roleMenu} open={!!roleMenu} onClose={() => setRoleMenu(null)}>
         <Typography variant="caption" color="text.secondary" sx={{ px: 3, py: 1, display: 'block' }}>
-          Switch role
+          Switch view
         </Typography>
-        {ROLES.map((r) => (
-          <MenuItem key={r.role} onClick={() => switchTo(r.role)} selected={r.role === user.baseRole} sx={{ py: 1.5, alignItems: 'flex-start' }}>
-            <ListItemIcon sx={{ mt: 0.5 }}>{r.role === user.baseRole ? <Check size={16} /> : <span />}</ListItemIcon>
-            <ListItemText primary={`${roleLabel[r.role]} · ${r.who}`} secondary={r.desc} primaryTypographyProps={{ fontSize: 14, fontWeight: 550 }} secondaryTypographyProps={{ fontSize: 12 }} />
-          </MenuItem>
-        ))}
+        <MenuItem onClick={switchToGuest} selected={guest} sx={{ py: 1.5, alignItems: 'flex-start' }}>
+          <ListItemIcon sx={{ mt: 0.5 }}>{guest ? <Check size={16} /> : <span />}</ListItemIcon>
+          <ListItemText primary="Guest · full access" secondary="Every screen from one menu" primaryTypographyProps={{ fontSize: 14, fontWeight: 550 }} secondaryTypographyProps={{ fontSize: 12 }} />
+        </MenuItem>
+        <Divider />
+        {ROLES.map((r) => {
+          const current = !guest && r.role === user.baseRole;
+          return (
+            <MenuItem key={r.role} onClick={() => switchTo(r.role)} selected={current} sx={{ py: 1.5, alignItems: 'flex-start' }}>
+              <ListItemIcon sx={{ mt: 0.5 }}>{current ? <Check size={16} /> : <span />}</ListItemIcon>
+              <ListItemText primary={`${roleLabel[r.role]} · ${r.who}`} secondary={r.desc} primaryTypographyProps={{ fontSize: 14, fontWeight: 550 }} secondaryTypographyProps={{ fontSize: 12 }} />
+            </MenuItem>
+          );
+        })}
       </Menu>
 
       <Menu anchorEl={demoMenu} open={!!demoMenu} onClose={() => setDemoMenu(null)}>
         <MenuItem
           onClick={async () => {
             setDemoMenu(null);
-            const ok = await confirm({ title: 'Reset demo data?', description: 'This restores the original sample data and discards every change you made in this demo session. Your current role is kept.', confirmLabel: 'Reset data' });
+            const ok = await confirm({ title: 'Reset demo data?', description: 'This restores the original sample data and discards every change you made in this demo session. Your current view is kept.', confirmLabel: 'Reset data' });
             if (ok === null) return;
             dispatch(resetDemoData());
             toast('Demo data restored to the original sample set', 'success');

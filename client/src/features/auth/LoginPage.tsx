@@ -1,19 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Box, Button, Checkbox, Divider, FormControlLabel, IconButton, InputAdornment, Link, Stack, TextField, Tooltip, Typography } from '@mui/material';
-import { ArrowRight, Eye, EyeOff, FlaskConical } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useAppDispatch } from '@/app/store';
 import { homePath } from '@/app/config/navigation';
-import { signIn } from '@/services/actions';
+import { DEMO_ENABLED, GUEST_ONLY } from '@/app/config/runtime';
+import { signIn, startGuest } from '@/services/actions';
 import { ApiError } from '@/services/api/http';
 import { palette } from '@/theme/tokens';
 import { AuthLayout } from './AuthLayout';
-
-/** Guest/demo mode can be switched off for a production deployment with VITE_ENABLE_DEMO=false. */
-export const DEMO_ENABLED = import.meta.env.VITE_ENABLE_DEMO !== 'false';
 
 const schema = z.object({
   email: z.string().trim().min(1, 'Enter your work email').email('Enter a valid email address'),
@@ -22,7 +20,55 @@ const schema = z.object({
 });
 type Form = z.infer<typeof schema>;
 
-export default function LoginPage() {
+/** One click into the demo with every screen open. The role picker stays one link away. */
+function GuestEntry({ primary }: { primary?: boolean }) {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  return (
+    <>
+      <Button
+        fullWidth
+        size="large"
+        endIcon={<ArrowRight size={17} />}
+        onClick={() => {
+          dispatch(startGuest());
+          navigate(homePath('ADMIN'), { replace: true });
+        }}
+        {...(primary ? { variant: 'contained' as const } : { sx: { bgcolor: palette.lime, color: palette.graphite, '&:hover': { bgcolor: '#B9E85A' } } })}
+      >
+        Continue as guest
+      </Button>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
+        No account needed. Every screen is open, on sample data, and nothing is saved.
+      </Typography>
+      <Box sx={{ textAlign: 'center', mt: 3 }}>
+        <Link component={RouterLink} to="/demo" variant="body2" underline="hover" fontWeight={550}>
+          Explore demo by role
+        </Link>
+      </Box>
+    </>
+  );
+}
+
+/** Static hosting without an API: there is nothing to sign in to, so guests go straight in. */
+function GuestOnlyLogin() {
+  return (
+    <AuthLayout>
+      <Typography variant="h3" component="h1">
+        Welcome to GateFlow
+      </Typography>
+      <Typography color="text.secondary" sx={{ mt: 2 }}>
+        Explore the full visitor management workspace as a guest.
+      </Typography>
+      <Alert severity="info" sx={{ mt: 6, mb: 8 }}>
+        This hosted preview runs in your browser with no server behind it, so account sign-in is switched off here.
+      </Alert>
+      <GuestEntry primary />
+    </AuthLayout>
+  );
+}
+
+function AccountLogin() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -39,7 +85,7 @@ export default function LoginPage() {
       navigate(from ?? homePath(user.baseRole), { replace: true });
     } catch (e) {
       if (e instanceof ApiError && (e.code === 'NETWORK' || e.status >= 500 || e.status === 404 || e.status === 405)) {
-        setError('The GateFlow server is not reachable. Start the API (see README) or explore the demo instead.');
+        setError(DEMO_ENABLED ? 'The GateFlow server is not reachable, so account sign-in is unavailable right now. You can continue as a guest below.' : 'The GateFlow server is not reachable. Please try again shortly.');
       } else if (e instanceof ApiError && e.status === 429) {
         setError('Too many sign-in attempts. Please wait a few minutes and try again.');
       } else {
@@ -101,23 +147,12 @@ export default function LoginPage() {
         </Stack>
       </Box>
 
-      {DEMO_ENABLED && (<>
-      <Divider sx={{ my: 6, fontSize: 12, color: 'text.secondary' }}>or</Divider>
-
-      <Button
-        component={RouterLink}
-        to="/demo"
-        fullWidth
-        size="large"
-        startIcon={<FlaskConical size={17} />}
-        sx={{ bgcolor: palette.lime, color: palette.graphite, '&:hover': { bgcolor: '#B9E85A' } }}
-      >
-        Explore Demo
-      </Button>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', mt: 2 }}>
-        No account needed — sample data, nothing is saved.
-      </Typography>
-      </>)}
+      {DEMO_ENABLED && (
+        <>
+          <Divider sx={{ my: 6, fontSize: 12, color: 'text.secondary' }}>or</Divider>
+          <GuestEntry />
+        </>
+      )}
 
       <Stack direction="row" gap={2} sx={{ mt: 6 }}>
         {['Google', 'Microsoft'].map((p) => (
@@ -132,4 +167,8 @@ export default function LoginPage() {
       </Stack>
     </AuthLayout>
   );
+}
+
+export default function LoginPage() {
+  return GUEST_ONLY ? <GuestOnlyLogin /> : <AccountLogin />;
 }
