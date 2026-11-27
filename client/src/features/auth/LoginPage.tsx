@@ -38,7 +38,7 @@ export default function LoginPage() {
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from ?? homePath(user.baseRole), { replace: true });
     } catch (e) {
-      if (e instanceof ApiError && (e.code === 'NETWORK' || e.status >= 500 || e.status === 404)) {
+      if (e instanceof ApiError && (e.code === 'NETWORK' || e.status >= 500 || e.status === 404 || e.status === 405)) {
         setError('The GateFlow server is not reachable. Start the API (see README) or explore the demo instead.');
       } else if (e instanceof ApiError && e.status === 429) {
         setError('Too many sign-in attempts. Please wait a few minutes and try again.');

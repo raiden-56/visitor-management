@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useAppSelector } from '@/app/store';
 import type { Department, Facility, Organization, User, Visit, Visitor } from '@/types';
+import { appUrl } from '@/utils/url';
 
 export interface PassData {
   visit: Visit;
@@ -29,4 +30,4 @@ export function usePassData(find: { visitId?: string; token?: string }): PassDat
   }, [w, find.visitId, find.token]);
 }
 
-export const passUrl = (token: string) => `${window.location.origin}/pass/${token}`;
+export const passUrl = (token: string) => appUrl(`/pass/${token}`);

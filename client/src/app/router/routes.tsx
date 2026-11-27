@@ -4,6 +4,7 @@ import AppShell from '@/components/layout/AppShell';
 import LoginPage, { DEMO_ENABLED } from '@/features/auth/LoginPage';
 import { PublicOnly, RequirePermission, RequireRole, RequireSession } from './guards';
 import { RootLayout } from './RootLayout';
+import { BASE_PATH } from '@/utils/url';
 
 const p = <T extends Record<string, React.ComponentType>>(loader: () => Promise<T>, name: keyof T) =>
   lazy(() => loader().then((m) => ({ default: m[name] as React.ComponentType })));
@@ -137,4 +138,4 @@ export const router = createBrowserRouter([
       { path: '*', element: <NotFound /> },
     ],
   },
-]);
+], { basename: BASE_PATH || '/' });

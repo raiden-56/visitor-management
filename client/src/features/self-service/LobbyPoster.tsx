@@ -12,8 +12,9 @@ import { useAppSelector } from '@/app/store';
 import { useToast } from '@/hooks';
 
 import { font, palette } from '@/theme/tokens';
+import { appUrl } from '@/utils/url';
 
-export const selfServiceUrl = (orgCode: string, facilityCode: string) => `${window.location.origin}/visit/${orgCode}/${facilityCode}`;
+export const selfServiceUrl = (orgCode: string, facilityCode: string) => appUrl(`/visit/${orgCode}/${facilityCode}`);
 
 function Poster({ url, org, facility }: { url: string; org: string; facility: string }) {
   return (

@@ -104,7 +104,7 @@ export default function InviteVisitorPage() {
         host: host ? `${host.firstName} ${host.lastName}` : 'Your host',
         address: facility?.address ?? '',
         when: Number.isNaN(start.getTime()) ? '—' : `${dayjs(start).format('dddd, DD MMM YYYY')} at ${dayjs(start).format('h:mm A')}`,
-        url: `${window.location.origin}/pass/•••`,
+        url: passUrl('•••'),
         pending: decision.status === 'PENDING_APPROVAL',
         visitor: v.firstName || 'there',
       }),
@@ -222,7 +222,7 @@ export default function InviteVisitorPage() {
             <Box sx={{ bgcolor: palette.cream, color: palette.graphite, p: 5, display: 'flex', gap: 4 }}>
               <Typography component="pre" sx={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 12.5, lineHeight: 1.55, m: 0, flex: 1 }}>{previewText}</Typography>
               <Box sx={{ flexShrink: 0, opacity: decision.status === 'PENDING_APPROVAL' ? 0.3 : 1, filter: decision.status === 'PENDING_APPROVAL' ? 'blur(2px)' : undefined }}>
-                <QRCodeSVG value={`${window.location.origin}/pass/preview`} size={72} bgColor={palette.cream} fgColor={palette.graphite} />
+                <QRCodeSVG value={passUrl('preview')} size={72} bgColor={palette.cream} fgColor={palette.graphite} />
               </Box>
             </Box>
           </Box>

@@ -62,6 +62,18 @@ SPA hosting requirements:
 * Serve `sw.js` with `Cache-Control: no-cache` so update prompts appear promptly.
 * Serve over HTTPS. Camera capture and QR scanning need a secure context.
 
+### GitHub Pages (demo site)
+
+GitHub Pages serves static files only, so it can host the web app but not the API. The published site runs in **Demo mode**; signing in with an account needs the API hosted elsewhere and `VITE_API_URL` set at build time.
+
+```bash
+cd client
+npm run deploy:pages              # build + publish to the gh-pages branch
+npm run deploy:pages -- --build   # build only, output in client/dist
+```
+
+The script reads the repository from the git remote, builds with `VITE_BASE_PATH=/<repo>/`, adds a `404.html` copy of the app shell so deep links load, and force-pushes the build to `gh-pages`. The site is served at `https://<owner>.github.io/<repo>/`.
+
 ## 4. Pre-launch checklist
 
 - [ ] Secrets generated and stored in the host's secret manager (never committed)

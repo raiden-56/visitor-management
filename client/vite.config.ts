@@ -1,10 +1,17 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // Sub-path the app is served from. '/' for a domain root (default),
+  // '/visitor-management/' for a GitHub Pages project site.
+  const segments = (loadEnv(mode, process.cwd(), 'VITE_').VITE_BASE_PATH ?? '').split('/').filter(Boolean);
+  const base = segments.length ? `/${segments.join('/')}/` : '/';
+
+  return {
+  base,
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
@@ -22,24 +29,24 @@ export default defineConfig({
         background_color: '#F7F7F3',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: `${base}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${base}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
+          { src: `${base}icons/icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
         shortcuts: [
-          { name: 'Register visitor', url: '/app/visitors/new' },
-          { name: 'Reception desk', url: '/app/desk' },
-          { name: 'Entrance kiosk', url: '/kiosk' },
+          { name: 'Register visitor', url: `${base}app/visitors/new` },
+          { name: 'Reception desk', url: `${base}app/desk` },
+          { name: 'Entrance kiosk', url: `${base}kiosk` },
         ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Heavy, rarely-needed chunks are cached on first use instead of precached.
         globIgnores: ['**/three-*.js', '**/jspdf*.js', '**/html2canvas*.js', '**/purify.es-*.js', '**/SecurityEmblemScene-*.js'],
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`,
         navigateFallbackDenylist: [/^\/api\//],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
@@ -82,4 +89,5 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
   },
+  };
 });

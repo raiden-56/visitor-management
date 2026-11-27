@@ -8,6 +8,7 @@ import { font } from '@/theme/tokens';
 import { configureHttp } from '@/services/api/http';
 import { sessionActions } from '@/app/store/sessionSlice';
 import { ws } from '@/app/store/workspaceSlice';
+import { BASE_PATH } from '@/utils/url';
 
 configureHttp({
   getToken: () => store.getState().session.accessToken,
@@ -16,7 +17,7 @@ configureHttp({
   onSessionExpired: () => {
     store.dispatch(ws.clear());
     store.dispatch(sessionActions.signedOut());
-    if (!location.pathname.startsWith('/login')) location.assign('/login?expired=1');
+    if (!location.pathname.startsWith(`${BASE_PATH}/login`)) location.assign(`${BASE_PATH}/login?expired=1`);
   },
 });
 
